@@ -1,0 +1,42 @@
+---
+description: Python coding style for this project
+globs: **/*.py
+alwaysApply: false
+---
+
+# Python Coding Style
+
+- **Type hints**: All new functions and methods must use type hints for parameters and return values.
+
+```python
+def fetch_prices(symbol: str, days: int) -> list[float]:
+    ...
+```
+
+- **Logging over prints**: Use the project logger, never `print`, in production code.
+
+```python
+# ❌ BAD
+print("Fetching prices", symbol)
+
+# ✅ GOOD
+logger.info("Fetching prices", extra={"symbol": symbol})
+```
+
+- **Error handling**: Catch only expected exceptions and either handle them or wrap and re-raise with context.
+
+```python
+# ❌ BAD
+try:
+    do_work()
+except Exception:
+    pass
+
+# ✅ GOOD
+try:
+    do_work()
+except ExternalAPIError as exc:
+    logger.error("Failed to fetch data", extra={"error": str(exc)})
+    raise DataFetchError("Unable to fetch data") from exc
+```
+

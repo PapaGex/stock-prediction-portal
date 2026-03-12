@@ -1,0 +1,80 @@
+---
+description: Django-specific conventions for this project
+globs: **/*.py
+alwaysApply: false
+---
+
+# Django Conventions
+
+- **Views**
+  - Prefer class-based views for non-trivial endpoints.
+  - Keep views thin: move business logic into services or model methods.
+
+```python
+# ❌ BAD – heavy function-based view
+def predict(request: HttpRequest) -> HttpResponse:
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    # long prediction and persistence logic inline...
+
+# ✅ GOOD – class-based view delegating to service
+class StockPredictionView(View):
+    def post(self, request: HttpRequest) -> HttpResponse:
+        dto = parse_request(request)
+        result = prediction_service.predict(dto)
+        return JsonResponse(result.to_dict(), status=201)
+```
+
+- **Models**
+  - Use explicit `related_name` on all `ForeignKey`/`OneToOneField`/`ManyToManyField`.
+  - Add `__str__` implementations for admin and debugging.
+
+```python
+class Portfolio(models.Model):
+    owner = models.ForeignKey(
+        "auth.User",
+        on_delete=models.CASCADE,
+        related_name="portfolios",
+    )
+
+    def __str__(self) -> str:
+        return f"Portfolio({self.owner_id})"
+```
+
+- **Querysets & performance**
+  - Use `select_related` / `prefetch_related` in views for known relationships.
+  - Never iterate over querysets in templates for heavy logic; precompute in Python.
+
+```python
+portfolios = (
+    Portfolio.objects.select_related("owner")
+    .prefetch_related("positions")
+)
+```
+
+- **Settings management**
+  - Do not access `os.environ` directly in app code; centralize configuration in `settings.py` or a config module.
+  - Never commit secrets; use environment variables and, if needed, `.env` files already listed in `.gitignore`.
+
+```python
+# ❌ BAD
+API_KEY = os.environ["STOCK_API_KEY"]
+
+# ✅ BETTER – centralize in settings
+API_KEY = getattr(settings, "STOCK_API_KEY", "")
+```
+
+- **Forms & serializers**
+  - Validate user input in forms/serializers, not in views.
+  - Use `clean_` methods or field validators for complex validation.
+
+```python
+class PredictionRequestSerializer(serializers.Serializer):
+    symbol = serializers.CharField(max_length=10)
+
+    def validate_symbol(self, value: str) -> str:
+        if not value.isalpha():
+            raise serializers.ValidationError("Symbol must be alphabetic.")
+        return value.upper()
+```
+
